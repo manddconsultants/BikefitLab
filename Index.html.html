@@ -1,0 +1,1275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CockpitLab — Bicycle Geometry &amp; Fit Visualizer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #0f172a;
+      color: #e2e8f0;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: #334155;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+      transition: transform 0.1s ease, background-color 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+      background: #7dd3fc;
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+    }
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100 antialiased">
+
+  <!-- Top Header -->
+  <header class="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="5.5" cy="17.5" r="3.5" />
+            <circle cx="18.5" cy="17.5" r="3.5" />
+            <path d="M15 6a1 1 0 1 0 0-2 1 1 0 0 0 0 2zm-3 11.5V14l-3-3 4-3 2 3h2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white leading-tight">CockpitLab</h1>
+          <p class="text-xs text-slate-400 hidden sm:block">Bicycle Geometry &amp; Touch-Point Interplay Visualizer</p>
+        </div>
+      </div>
+
+      <!-- Presets & Ghost Controls -->
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5 bg-slate-800/80 border border-slate-700 rounded-lg px-2.5 py-1">
+          <label for="presetSelect" class="text-xs text-slate-400 font-medium">Preset:</label>
+          <select id="presetSelect" class="bg-transparent text-xs font-medium text-sky-300 focus:outline-none cursor-pointer">
+            <option value="endurance" class="bg-slate-900">Endurance Road (56)</option>
+            <option value="race" class="bg-slate-900">Aero / Race Road (56)</option>
+            <option value="gravel" class="bg-slate-900">Gravel Adventure (M/L)</option>
+            <option value="tri" class="bg-slate-900">Tri / Aggressive (M)</option>
+          </select>
+        </div>
+
+        <button id="pinGhostBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium border transition flex items-center gap-1.5 bg-amber-500/10 border-amber-400/30 text-amber-300 hover:bg-amber-500/20">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="pinGhostLabel">Pin as Ghost (Compare)</span>
+        </button>
+
+        <button id="clearGhostBtn" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+          Clear Ghost
+        </button>
+
+        <button id="resetBtn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+          Reset
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto p-3 sm:p-4 grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+    <!-- Left Column: Interactive CAD Canvas & Metrics -->
+    <section class="lg:col-span-7 xl:col-span-8 flex flex-col gap-4 min-w-0">
+
+      <!-- Top KPI Strip: Key Touch-Point Interplay Metrics -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Saddle → Tops Reach</span>
+            <span id="deltaReachTops" class="text-[11px] font-mono-num"></span>
+          </div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span id="kpiReachTops" class="text-xl font-semibold font-mono-num text-white">—</span>
+            <span class="text-xs text-slate-400">mm</span>
+          </div>
+          <div class="text-[11px] text-slate-500 mt-0.5 font-mono-num">Hoods: <span id="kpiReachHoods" class="text-slate-300">—</span> mm</div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Saddle → Bar Drop</span>
+            <span id="deltaDrop" class="text-[11px] font-mono-num"></span>
+          </div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span id="kpiDrop" class="text-xl font-semibold font-mono-num text-white">—</span>
+            <span class="text-xs text-slate-400">mm</span>
+          </div>
+          <div class="text-[11px] text-slate-500 mt-0.5 font-mono-num">Direct diag: <span id="kpiDiag" class="text-slate-300">—</span> mm</div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Effective Bar Reach</span>
+            <span id="deltaEffReach" class="text-[11px] font-mono-num"></span>
+          </div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span id="kpiEffReach" class="text-xl font-semibold font-mono-num text-sky-400">—</span>
+            <span class="text-xs text-slate-400">mm</span>
+          </div>
+          <div class="text-[11px] text-slate-500 mt-0.5 font-mono-num">Hoods X: <span id="kpiHoodsX" class="text-slate-300">—</span> mm</div>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] uppercase tracking-wider text-slate-400 font-medium">Effective Bar Stack</span>
+            <span id="deltaEffStack" class="text-[11px] font-mono-num"></span>
+          </div>
+          <div class="mt-1 flex items-baseline gap-1">
+            <span id="kpiEffStack" class="text-xl font-semibold font-mono-num text-emerald-400">—</span>
+            <span class="text-xs text-slate-400">mm</span>
+          </div>
+          <div class="text-[11px] text-slate-500 mt-0.5 font-mono-num">Saddle Y: <span id="kpiSaddleY" class="text-slate-300">—</span> mm</div>
+        </div>
+      </div>
+
+      <!-- SVG CAD Canvas Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden flex flex-col">
+        <!-- Canvas Toolbar -->
+        <div class="px-3.5 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900/60">
+          <div class="flex flex-wrap items-center gap-3 text-xs">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-300 hover:text-white">
+              <input id="toggleDims" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-sky-500 focus:ring-0" />
+              <span>Dimensions</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-300 hover:text-white">
+              <input id="toggleWheels" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-sky-500 focus:ring-0" />
+              <span>Wheels &amp; Frame</span>
+            </label>
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-300 hover:text-white">
+              <input id="toggleGrid" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-sky-500 focus:ring-0" />
+              <span>100mm Grid</span>
+            </label>
+          </div>
+
+          <div class="flex items-center gap-2 text-[11px]">
+            <span class="inline-flex items-center gap-1 text-sky-400"><span class="w-2 h-2 rounded-full bg-sky-400"></span>Current</span>
+            <span id="ghostLegend" class="hidden inline-flex items-center gap-1 text-amber-400"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Ghost (Pinned)</span>
+            <div class="flex items-center gap-1 ml-2">
+              <button id="zoomOutBtn" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300" title="Zoom out">−</button>
+              <button id="zoomFitBtn" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300" title="Fit view">Fit</button>
+              <button id="zoomInBtn" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300" title="Zoom in">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- SVG Container -->
+        <div class="relative w-full h-[380px] sm:h-[460px] xl:h-[520px] bg-slate-950 select-none">
+          <svg id="bikeSvg" class="w-full h-full block" viewBox="-750 -1050 1750 1200" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <marker id="arrowSky" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0.5 L6,3.5 L0,6.5 Z" fill="#38bdf8" />
+              </marker>
+              <marker id="arrowSkyRev" markerWidth="7" markerHeight="7" refX="1" refY="3.5" orient="auto">
+                <path d="M7,0.5 L1,3.5 L7,6.5 Z" fill="#38bdf8" />
+              </marker>
+              <marker id="arrowEmerald" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+                <path d="M0,0.5 L6,3.5 L0,6.5 Z" fill="#34d399" />
+              </marker>
+              <marker id="arrowEmeraldRev" markerWidth="7" markerHeight="7" refX="1" refY="3.5" orient="auto">
+                <path d="M7,0.5 L1,3.5 L7,6.5 Z" fill="#34d399" />
+              </marker>
+            </defs>
+            <g id="layerGrid"></g>
+            <g id="layerWheels"></g>
+            <g id="layerGhost"></g>
+            <g id="layerBike"></g>
+            <g id="layerDims"></g>
+            <g id="layerPoints"></g>
+          </svg>
+
+          <!-- Floating Coordinate Readout -->
+          <div class="absolute bottom-2.5 left-3 bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] font-mono-num text-slate-400 pointer-events-none flex flex-wrap gap-x-3 gap-y-0.5">
+            <span>Origin: BB (0, 0)</span>
+            <span>Saddle Top: <strong id="coordSaddle" class="text-slate-200">—</strong></span>
+            <span>Bar Tops: <strong id="coordBar" class="text-sky-300">—</strong></span>
+            <span>Hoods: <strong id="coordHoods" class="text-emerald-300">—</strong></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Detailed Touch-Point & Sensitivity Breakdown -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Touch-Point Coordinates Table -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Touch-Point Coordinates (from BB)</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs font-mono-num">
+              <thead>
+                <tr class="text-slate-500 border-b border-slate-800 text-left">
+                  <th class="pb-1.5 font-medium">Point</th>
+                  <th class="pb-1.5 font-medium text-right">X (Reach)</th>
+                  <th class="pb-1.5 font-medium text-right">Y (Stack)</th>
+                  <th class="pb-1.5 font-medium text-right">Δ vs Ghost</th>
+                </tr>
+              </thead>
+              <tbody id="coordsTableBody" class="divide-y divide-slate-800/60 text-slate-300">
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Component Sensitivity / Interplay Explorer -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-400">What-If Interplay Sensitivity</h2>
+              <span class="text-[11px] text-slate-500">At current angles</span>
+            </div>
+            <div id="sensitivityList" class="space-y-2 text-xs">
+            </div>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-3 leading-relaxed">
+            Values show how a single component change shifts your touch points at your current head tube &amp; seat tube angles.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Geometry & Component Controls -->
+    <aside class="lg:col-span-5 xl:col-span-4 flex flex-col gap-3">
+      <!-- Tabs for Component Groups -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-1 grid grid-cols-3 gap-1">
+        <button type="button" data-tab="all" class="tab-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-500/30 transition">All</button>
+        <button type="button" data-tab="rear" class="tab-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 transition">Frame &amp; Saddle</button>
+        <button type="button" data-tab="front" class="tab-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 transition">Steerer, Stem &amp; Bar</button>
+      </div>
+
+      <div class="space-y-3 overflow-y-auto lg:max-h-[calc(100vh-140px)] pr-0.5">
+
+        <!-- Group 1: Frame Geometry -->
+        <div data-group="rear" class="control-group bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-sky-400">1. Frame Geometry</h3>
+            <span class="text-[11px] text-slate-500 font-mono-num">S/R Ratio: <strong id="lblSRRatio" class="text-slate-300">—</strong></span>
+          </div>
+          <div id="controlsFrame" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Group 2: Seatpost & Saddle -->
+        <div data-group="rear" class="control-group bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-violet-400">2. Seatpost &amp; Saddle (Straight Post)</h3>
+            <span class="text-[11px] text-slate-500 font-mono-num">BB→Top: <strong id="lblSaddleHeight" class="text-slate-300">—</strong></span>
+          </div>
+          <div id="controlsSaddle" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Group 3: Steerer Tube & Stem Spacers -->
+        <div data-group="front" class="control-group bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-400">3. Steerer &amp; Stem Stack Adjustment</h3>
+            <span class="text-[11px] text-slate-500 font-mono-num">Total Steerer: <strong id="lblTotalSteerer" class="text-slate-300">—</strong></span>
+          </div>
+
+          <!-- Quick Spacer Swap Bar -->
+          <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-2.5 flex items-center justify-between gap-2">
+            <div class="text-[11px] text-slate-400">
+              Move stem along steerer
+              <div class="text-[10px] text-slate-500">Keeps total steerer cut length fixed</div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="spacerDownBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">−5 mm Down</button>
+              <button id="spacerUpBtn" type="button" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition">+5 mm Up</button>
+            </div>
+          </div>
+
+          <div id="controlsSteerer" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Group 4: Stem & Handlebar -->
+        <div data-group="front" class="control-group bg-slate-900 border border-slate-800 rounded-xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-400">4. Stem &amp; Handlebar Geometry</h3>
+            <span class="text-[11px] text-slate-500 font-mono-num">Stem Angle (abs): <strong id="lblStemAbsAngle" class="text-slate-300">—</strong></span>
+          </div>
+          <div id="controlsCockpit" class="space-y-2.5"></div>
+        </div>
+
+      </div>
+    </aside>
+  </main>
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 hidden bg-slate-800 border border-slate-700 text-slate-100 text-xs font-medium px-3.5 py-2.5 rounded-lg shadow-xl"></div>
+
+  <script>
+    (function () {
+      const DEG = Math.PI / 180;
+
+      const PRESETS = {
+        endurance: {
+          frameStack: 590,
+          frameReach: 382,
+          seatTubeAngle: 73.5,
+          headTubeAngle: 72.5,
+          seatTubeLength: 520,
+          seatpostExposed: 205,
+          saddleRailOffset: 0,
+          saddleStack: 42,
+          saddleTilt: 0,
+          headsetCap: 10,
+          spacersBelow: 20,
+          spacersAbove: 10,
+          stemLength: 100,
+          stemAngle: -6,
+          stemClampStack: 40,
+          barReach: 75,
+          barDrop: 125,
+          barRoll: 0,
+          hoodOffsetReach: 15,
+          hoodOffsetStack: 8,
+          bbDrop: 72,
+          wheelRadius: 340
+        },
+        race: {
+          frameStack: 555,
+          frameReach: 395,
+          seatTubeAngle: 73.5,
+          headTubeAngle: 73.5,
+          seatTubeLength: 520,
+          seatpostExposed: 215,
+          saddleRailOffset: 5,
+          saddleStack: 40,
+          saddleTilt: -1,
+          headsetCap: 8,
+          spacersBelow: 10,
+          spacersAbove: 5,
+          stemLength: 110,
+          stemAngle: -10,
+          stemClampStack: 40,
+          barReach: 80,
+          barDrop: 130,
+          barRoll: -2,
+          hoodOffsetReach: 18,
+          hoodOffsetStack: 6,
+          bbDrop: 70,
+          wheelRadius: 340
+        },
+        gravel: {
+          frameStack: 605,
+          frameReach: 390,
+          seatTubeAngle: 73.0,
+          headTubeAngle: 71.0,
+          seatTubeLength: 510,
+          seatpostExposed: 215,
+          saddleRailOffset: -5,
+          saddleStack: 44,
+          saddleTilt: 0,
+          headsetCap: 12,
+          spacersBelow: 25,
+          spacersAbove: 10,
+          stemLength: 90,
+          stemAngle: -6,
+          stemClampStack: 40,
+          barReach: 70,
+          barDrop: 115,
+          barRoll: 2,
+          hoodOffsetReach: 14,
+          hoodOffsetStack: 10,
+          bbDrop: 75,
+          wheelRadius: 350
+        },
+        tri: {
+          frameStack: 525,
+          frameReach: 415,
+          seatTubeAngle: 78.0,
+          headTubeAngle: 72.5,
+          seatTubeLength: 510,
+          seatpostExposed: 225,
+          saddleRailOffset: 15,
+          saddleStack: 45,
+          saddleTilt: -2,
+          headsetCap: 5,
+          spacersBelow: 15,
+          spacersAbove: 0,
+          stemLength: 90,
+          stemAngle: -17,
+          stemClampStack: 38,
+          barReach: 85,
+          barDrop: 120,
+          barRoll: 0,
+          hoodOffsetReach: 15,
+          hoodOffsetStack: 5,
+          bbDrop: 70,
+          wheelRadius: 340
+        }
+      };
+
+      const CONTROL_DEFS = [
+        // Frame
+        { id: 'frameStack', group: 'controlsFrame', label: 'Frame Stack', min: 480, max: 660, step: 1, unit: 'mm', hint: 'Vertical BB to top of head tube' },
+        { id: 'frameReach', group: 'controlsFrame', label: 'Frame Reach', min: 340, max: 450, step: 1, unit: 'mm', hint: 'Horizontal BB to top of head tube' },
+        { id: 'seatTubeAngle', group: 'controlsFrame', label: 'Seat Tube Angle (STA)', min: 69, max: 79, step: 0.5, unit: '°', hint: 'Measured from horizontal' },
+        { id: 'headTubeAngle', group: 'controlsFrame', label: 'Steering / Head Tube Angle', min: 66, max: 76, step: 0.5, unit: '°', hint: 'Steerer axis angle from horizontal' },
+
+        // Saddle & Straight Seatpost
+        { id: 'seatTubeLength', group: 'controlsSaddle', label: 'Seat Tube Length (C-T)', min: 440, max: 600, step: 5, unit: 'mm' },
+        { id: 'seatpostExposed', group: 'controlsSaddle', label: 'Exposed Seatpost (Straight)', min: 80, max: 320, step: 1, unit: 'mm', hint: '0mm setback along STA' },
+        { id: 'saddleRailOffset', group: 'controlsSaddle', label: 'Saddle Rail Fore / Aft', min: -35, max: 35, step: 1, unit: 'mm', hint: '− Rearward / + Forward on rails' },
+        { id: 'saddleStack', group: 'controlsSaddle', label: 'Saddle Stack (Rail → Top)', min: 30, max: 60, step: 1, unit: 'mm' },
+        { id: 'saddleTilt', group: 'controlsSaddle', label: 'Saddle Tilt', min: -5, max: 3, step: 0.5, unit: '°', hint: '− Nose down / + Nose up' },
+
+        // Steerer & Spacers
+        { id: 'headsetCap', group: 'controlsSteerer', label: 'Headset Top Cap', min: 2, max: 25, step: 1, unit: 'mm' },
+        { id: 'spacersBelow', group: 'controlsSteerer', label: 'Lower Spacers (Below Stem)', min: 0, max: 60, step: 1, unit: 'mm' },
+        { id: 'spacersAbove', group: 'controlsSteerer', label: 'Upper Spacers (Above Stem)', min: 0, max: 50, step: 1, unit: 'mm' },
+        { id: 'stemClampStack', group: 'controlsSteerer', label: 'Stem Stack Height', min: 30, max: 50, step: 1, unit: 'mm' },
+
+        // Stem & Handlebar
+        { id: 'stemLength', group: 'controlsCockpit', label: 'Stem Length', min: 50, max: 150, step: 5, unit: 'mm' },
+        { id: 'stemAngle', group: 'controlsCockpit', label: 'Stem Angle', min: -25, max: 25, step: 1, unit: '°', hint: '0° = perpendicular to steerer' },
+        { id: 'barReach', group: 'controlsCockpit', label: 'Handlebar Reach', min: 55, max: 110, step: 1, unit: 'mm', hint: 'Center of clamp to forward bend' },
+        { id: 'barDrop', group: 'controlsCockpit', label: 'Handlebar Drop', min: 100, max: 155, step: 1, unit: 'mm', hint: 'Center-to-center tops to drops' },
+        { id: 'barRoll', group: 'controlsCockpit', label: 'Handlebar Roll / Rotation', min: -12, max: 12, step: 1, unit: '°', hint: 'Rotates tops, hoods & drops' }
+      ];
+
+      let state = { ...PRESETS.endurance };
+      let ghostState = null;
+      let activePreset = 'endurance';
+      let zoomLevel = 1;
+
+      function loadSavedState() {
+        try {
+          const raw = localStorage.getItem('cockpitlab_state_v1');
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed.frameStack === 'number') {
+              state = { ...PRESETS.endurance, ...parsed };
+            }
+          }
+        } catch (e) { /* ignore storage errors in sandbox */ }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem('cockpitlab_state_v1', JSON.stringify(state));
+        } catch (e) { /* ignore */ }
+      }
+
+      // Geometry solver: BB is (0, 0), +X is forward, +Y is up.
+      // Note: For SVG coordinates, svgX = x, svgY = -y.
+      function solveGeometry(s) {
+        const sta = s.seatTubeAngle * DEG;
+        const hta = s.headTubeAngle * DEG;
+        const tilt = s.saddleTilt * DEG;
+        const roll = s.barRoll * DEG;
+
+        // Seat tube top & seatpost clamp
+        const seatTubeTop = {
+          x: -s.seatTubeLength * Math.cos(sta),
+          y: s.seatTubeLength * Math.sin(sta)
+        };
+        const totalPost = s.seatTubeLength + s.seatpostExposed;
+        const railClamp = {
+          x: -totalPost * Math.cos(sta),
+          y: totalPost * Math.sin(sta)
+        };
+
+        // Saddle sit-bone / center reference point (top surface above clamp + fore/aft rail shift)
+        const saddleTop = {
+          x: railClamp.x + s.saddleRailOffset * Math.cos(tilt) - s.saddleStack * Math.sin(tilt),
+          y: railClamp.y + s.saddleRailOffset * Math.sin(tilt) + s.saddleStack * Math.cos(tilt)
+        };
+
+        // Saddle nose (~145mm forward of center) & tail (~125mm rearward of center)
+        const saddleNose = {
+          x: saddleTop.x + 145 * Math.cos(tilt),
+          y: saddleTop.y + 145 * Math.sin(tilt)
+        };
+        const saddleTail = {
+          x: saddleTop.x - 125 * Math.cos(tilt),
+          y: saddleTop.y - 125 * Math.sin(tilt)
+        };
+
+        // Head tube top
+        const headTubeTop = { x: s.frameReach, y: s.frameStack };
+        // Approximate head tube bottom (typical 140-170mm head tube)
+        const htLen = Math.max(110, s.frameStack - 420);
+        const headTubeBottom = {
+          x: headTubeTop.x + htLen * Math.cos(hta),
+          y: headTubeTop.y - htLen * Math.sin(hta)
+        };
+
+        // Steerer stack up to stem center and top of steerer
+        // Unit vector UP along steerer is (-cos(hta), +sin(hta))
+        const steererToStemCenter = s.headsetCap + s.spacersBelow + s.stemClampStack / 2;
+        const steererToTop = s.headsetCap + s.spacersBelow + s.stemClampStack + s.spacersAbove;
+
+        const stemBase = {
+          x: headTubeTop.x - steererToStemCenter * Math.cos(hta),
+          y: headTubeTop.y + steererToStemCenter * Math.sin(hta)
+        };
+        const steererTop = {
+          x: headTubeTop.x - steererToTop * Math.cos(hta),
+          y: headTubeTop.y + steererToTop * Math.sin(hta)
+        };
+
+        // Stem angle from horizontal:
+        // Perpendicular to steerer is (90 - hta_deg) above horizontal.
+        const stemAbsDeg = (90 - s.headTubeAngle) + s.stemAngle;
+        const stemAbsRad = stemAbsDeg * DEG;
+
+        const barCenter = {
+          x: stemBase.x + s.stemLength * Math.cos(stemAbsRad),
+          y: stemBase.y + s.stemLength * Math.sin(stemAbsRad)
+        };
+
+        // Handlebar hood & drop positions
+        const barForwardTip = {
+          x: barCenter.x + s.barReach * Math.cos(roll),
+          y: barCenter.y + s.barReach * Math.sin(roll)
+        };
+        const hoods = {
+          x: barForwardTip.x + s.hoodOffsetReach * Math.cos(roll) - s.hoodOffsetStack * Math.sin(roll),
+          y: barForwardTip.y + s.hoodOffsetReach * Math.sin(roll) + s.hoodOffsetStack * Math.cos(roll)
+        };
+        const drops = {
+          x: barCenter.x + (s.barReach * 0.72) * Math.cos(roll) + s.barDrop * Math.sin(roll),
+          y: barCenter.y + (s.barReach * 0.72) * Math.sin(roll) - s.barDrop * Math.cos(roll)
+        };
+
+        // Wheel axles (visual reference)
+        const axleY = s.bbDrop;
+        const rearAxle = { x: -415, y: axleY };
+        const frontCenter = Math.max(570, s.frameReach + 195);
+        const frontAxle = { x: Math.sqrt(Math.max(0, frontCenter * frontCenter - axleY * axleY)), y: axleY };
+
+        // Key fit metrics
+        const saddleToBarReach = barCenter.x - saddleTop.x;
+        const saddleToHoodsReach = hoods.x - saddleTop.x;
+        const saddleToBarDrop = saddleTop.y - barCenter.y;
+        const saddleToHoodsDrop = saddleTop.y - hoods.y;
+        const saddleToBarDiag = Math.hypot(saddleToBarReach, saddleToBarDrop);
+        const saddleNoseToBar = Math.hypot(barCenter.x - saddleNose.x, barCenter.y - saddleNose.y);
+        const saddleHeight = Math.hypot(saddleTop.x, saddleTop.y);
+
+        return {
+          seatTubeTop,
+          railClamp,
+          saddleTop,
+          saddleNose,
+          saddleTail,
+          headTubeTop,
+          headTubeBottom,
+          stemBase,
+          steererTop,
+          barCenter,
+          barForwardTip,
+          hoods,
+          drops,
+          rearAxle,
+          frontAxle,
+          stemAbsDeg,
+          totalPost,
+          totalSteerer: steererToTop,
+          metrics: {
+            saddleToBarReach,
+            saddleToHoodsReach,
+            saddleToBarDrop,
+            saddleToHoodsDrop,
+            saddleToBarDiag,
+            saddleNoseToBar,
+            saddleHeight,
+            effBarReach: barCenter.x,
+            effBarStack: barCenter.y,
+            effHoodsReach: hoods.x,
+            effHoodsStack: hoods.y
+          }
+        };
+      }
+
+      function buildControls() {
+        const groups = {
+          controlsFrame: document.getElementById('controlsFrame'),
+          controlsSaddle: document.getElementById('controlsSaddle'),
+          controlsSteerer: document.getElementById('controlsSteerer'),
+          controlsCockpit: document.getElementById('controlsCockpit')
+        };
+
+        Object.values(groups).forEach(el => { el.innerHTML = ''; });
+
+        CONTROL_DEFS.forEach(def => {
+          const wrap = document.createElement('div');
+          wrap.className = 'space-y-1';
+
+          const topRow = document.createElement('div');
+          topRow.className = 'flex items-center justify-between gap-2';
+
+          const labelWrap = document.createElement('div');
+          labelWrap.className = 'flex flex-col';
+          const label = document.createElement('label');
+          label.htmlFor = `input_${def.id}`;
+          label.className = 'text-xs font-medium text-slate-200';
+          label.textContent = def.label;
+          labelWrap.appendChild(label);
+          if (def.hint) {
+            const hint = document.createElement('span');
+            hint.className = 'text-[10px] text-slate-500';
+            hint.textContent = def.hint;
+            labelWrap.appendChild(hint);
+          }
+
+          const numBox = document.createElement('div');
+          numBox.className = 'flex items-center gap-1 bg-slate-950 border border-slate-800 rounded px-1.5 py-0.5';
+          const numInput = document.createElement('input');
+          numInput.type = 'number';
+          numInput.id = `num_${def.id}`;
+          numInput.min = def.min;
+          numInput.max = def.max;
+          numInput.step = def.step;
+          numInput.value = state[def.id];
+          numInput.className = 'w-14 bg-transparent text-right text-xs font-mono-num text-sky-300 focus:outline-none';
+
+          const unitSpan = document.createElement('span');
+          unitSpan.className = 'text-[10px] text-slate-500';
+          unitSpan.textContent = def.unit;
+          numBox.appendChild(numInput);
+          numBox.appendChild(unitSpan);
+
+          topRow.appendChild(labelWrap);
+          topRow.appendChild(numBox);
+
+          const range = document.createElement('input');
+          range.type = 'range';
+          range.id = `input_${def.id}`;
+          range.min = def.min;
+          range.max = def.max;
+          range.step = def.step;
+          range.value = state[def.id];
+          range.className = 'w-full';
+
+          range.addEventListener('input', () => {
+            const val = parseFloat(range.value);
+            state[def.id] = val;
+            numInput.value = val;
+            saveState();
+            render();
+          });
+
+          numInput.addEventListener('change', () => {
+            let val = parseFloat(numInput.value);
+            if (isNaN(val)) val = state[def.id];
+            val = Math.min(def.max, Math.max(def.min, val));
+            state[def.id] = val;
+            numInput.value = val;
+            range.value = val;
+            saveState();
+            render();
+          });
+
+          wrap.appendChild(topRow);
+          wrap.appendChild(range);
+          groups[def.group].appendChild(wrap);
+        });
+      }
+
+      function syncControlInputs() {
+        CONTROL_DEFS.forEach(def => {
+          const r = document.getElementById(`input_${def.id}`);
+          const n = document.getElementById(`num_${def.id}`);
+          if (r) r.value = state[def.id];
+          if (n) n.value = state[def.id];
+        });
+      }
+
+      // SVG helpers (convert bike coords (x, y) to SVG (x, -y))
+      const sx = x => x.toFixed(2);
+      const sy = y => (-y).toFixed(2);
+
+      function svgEl(tag, attrs = {}) {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [k, v] of Object.entries(attrs)) {
+          el.setAttribute(k, v);
+        }
+        return el;
+      }
+
+      function drawHandlebarPath(g, s, gData, stroke, width, opacity = 1) {
+        const roll = s.barRoll * DEG;
+        const c = gData.barCenter;
+        const tip = gData.barForwardTip;
+        const drop = gData.drops;
+
+        // Smooth drop bar curve from stem clamp -> forward reach -> down to drop -> back tail
+        const ctrl1 = {
+          x: tip.x + 22 * Math.cos(roll),
+          y: tip.y + 22 * Math.sin(roll)
+        };
+        const ctrl2 = {
+          x: tip.x + 22 * Math.cos(roll) + (s.barDrop * 0.55) * Math.sin(roll),
+          y: tip.y + 22 * Math.sin(roll) - (s.barDrop * 0.55) * Math.cos(roll)
+        };
+        const tail = {
+          x: drop.x - 55 * Math.cos(roll),
+          y: drop.y - 55 * Math.sin(roll)
+        };
+
+        const d = [
+          `M ${sx(c.x)} ${sy(c.y)}`,
+          `L ${sx(tip.x)} ${sy(tip.y)}`,
+          `C ${sx(ctrl1.x)} ${sy(ctrl1.y)}, ${sx(ctrl2.x)} ${sy(ctrl2.y)}, ${sx(drop.x)} ${sy(drop.y)}`,
+          `L ${sx(tail.x)} ${sy(tail.y)}`
+        ].join(' ');
+
+        g.appendChild(svgEl('path', {
+          d,
+          fill: 'none',
+          stroke,
+          'stroke-width': width,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+          opacity
+        }));
+
+        // Hood silhouette
+        const hoodTop = gData.hoods;
+        const hoodFront = {
+          x: hoodTop.x + 14 * Math.cos(roll) + 26 * Math.sin(roll),
+          y: hoodTop.y + 14 * Math.sin(roll) - 26 * Math.cos(roll)
+        };
+        const hoodLever = {
+          x: hoodFront.x + 10 * Math.sin(roll),
+          y: hoodFront.y - 58 * Math.cos(roll)
+        };
+        g.appendChild(svgEl('path', {
+          d: `M ${sx(tip.x)} ${sy(tip.y)} L ${sx(hoodTop.x)} ${sy(hoodTop.y)} L ${sx(hoodFront.x)} ${sy(hoodFront.y)} L ${sx(hoodLever.x)} ${sy(hoodLever.y)}`,
+          fill: 'none',
+          stroke,
+          'stroke-width': width * 0.85,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+          opacity
+        }));
+      }
+
+      function drawBikeLayer(g, s, gData, palette) {
+        g.innerHTML = '';
+        const { frame, seatpost, saddle, steerer, stem, bar, op } = palette;
+
+        // Frame main triangle (BB -> SeatTubeTop -> HeadTubeTop -> HeadTubeBottom -> BB)
+        const frameLines = [
+          [ { x: 0, y: 0 }, gData.seatTubeTop ],
+          [ gData.seatTubeTop, { x: gData.headTubeTop.x - 10 * Math.cos(s.headTubeAngle * DEG), y: gData.headTubeTop.y - 25 } ],
+          [ { x: 0, y: 0 }, gData.headTubeBottom ],
+          [ gData.headTubeBottom, gData.headTubeTop ]
+        ];
+
+        frameLines.forEach(([a, b], idx) => {
+          g.appendChild(svgEl('line', {
+            x1: sx(a.x), y1: sy(a.y),
+            x2: sx(b.x), y2: sy(b.y),
+            stroke: frame,
+            'stroke-width': idx === 3 ? 16 : 13,
+            'stroke-linecap': 'round',
+            opacity: op
+          }));
+        });
+
+        // Straight seatpost
+        g.appendChild(svgEl('line', {
+          x1: sx(gData.seatTubeTop.x), y1: sy(gData.seatTubeTop.y),
+          x2: sx(gData.railClamp.x), y2: sy(gData.railClamp.y),
+          stroke: seatpost,
+          'stroke-width': 9,
+          'stroke-linecap': 'round',
+          opacity: op
+        }));
+
+        // Saddle rails + body
+        g.appendChild(svgEl('line', {
+          x1: sx(gData.saddleTail.x + 35 * Math.cos(s.saddleTilt * DEG)),
+          y1: sy(gData.saddleTail.y + 35 * Math.sin(s.saddleTilt * DEG) - s.saddleStack * 0.65),
+          x2: sx(gData.saddleNose.x - 45 * Math.cos(s.saddleTilt * DEG)),
+          y2: sy(gData.saddleNose.y - 45 * Math.sin(s.saddleTilt * DEG) - s.saddleStack * 0.65),
+          stroke: saddle,
+          'stroke-width': 3.5,
+          opacity: op
+        }));
+
+        g.appendChild(svgEl('line', {
+          x1: sx(gData.saddleTail.x), y1: sy(gData.saddleTail.y),
+          x2: sx(gData.saddleNose.x), y2: sy(gData.saddleNose.y),
+          stroke: saddle,
+          'stroke-width': 11,
+          'stroke-linecap': 'round',
+          opacity: op
+        }));
+
+        // Steerer tube (full length from headTubeTop to steererTop)
+        g.appendChild(svgEl('line', {
+          x1: sx(gData.headTubeTop.x), y1: sy(gData.headTubeTop.y),
+          x2: sx(gData.steererTop.x), y2: sy(gData.steererTop.y),
+          stroke: steerer,
+          'stroke-width': 11,
+          'stroke-linecap': 'butt',
+          opacity: op
+        }));
+
+        // Stem
+        g.appendChild(svgEl('line', {
+          x1: sx(gData.stemBase.x), y1: sy(gData.stemBase.y),
+          x2: sx(gData.barCenter.x), y2: sy(gData.barCenter.y),
+          stroke: stem,
+          'stroke-width': 12,
+          'stroke-linecap': 'round',
+          opacity: op
+        }));
+
+        // Handlebar & Hoods
+        drawHandlebarPath(g, s, gData, bar, 8.5, op);
+      }
+
+      function render() {
+        const gData = solveGeometry(state);
+        const ghostData = ghostState ? solveGeometry(ghostState) : null;
+
+        // Update viewBox based on zoomLevel
+        const baseW = 1750 / zoomLevel;
+        const baseH = 1200 / zoomLevel;
+        const cx = 120;
+        const cy = -440;
+        const svg = document.getElementById('bikeSvg');
+        svg.setAttribute('viewBox', `${(cx - baseW / 2).toFixed(1)} ${(cy - baseH / 2).toFixed(1)} ${baseW.toFixed(1)} ${baseH.toFixed(1)}`);
+
+        // 1. Grid layer
+        const layerGrid = document.getElementById('layerGrid');
+        layerGrid.innerHTML = '';
+        if (document.getElementById('toggleGrid').checked) {
+          for (let x = -800; x <= 1100; x += 100) {
+            const isAxis = x === 0;
+            layerGrid.appendChild(svgEl('line', {
+              x1: x, y1: -1100, x2: x, y2: 200,
+              stroke: isAxis ? '#334155' : '#1e293b',
+              'stroke-width': isAxis ? 2 : 1,
+              'stroke-dasharray': isAxis ? '6,4' : ''
+            }));
+          }
+          for (let y = -100; y <= 1100; y += 100) {
+            const isAxis = y === 0;
+            layerGrid.appendChild(svgEl('line', {
+              x1: -800, y1: -y, x2: 1100, y2: -y,
+              stroke: isAxis ? '#334155' : '#1e293b',
+              'stroke-width': isAxis ? 2 : 1,
+              'stroke-dasharray': isAxis ? '6,4' : ''
+            }));
+          }
+        }
+
+        // 2. Wheels & Stays reference layer
+        const layerWheels = document.getElementById('layerWheels');
+        layerWheels.innerHTML = '';
+        if (document.getElementById('toggleWheels').checked) {
+          [gData.rearAxle, gData.frontAxle].forEach(axle => {
+            layerWheels.appendChild(svgEl('circle', {
+              cx: sx(axle.x), cy: sy(axle.y), r: state.wheelRadius,
+              fill: 'none', stroke: '#1e293b', 'stroke-width': 14
+            }));
+            layerWheels.appendChild(svgEl('circle', {
+              cx: sx(axle.x), cy: sy(axle.y), r: state.wheelRadius - 14,
+              fill: 'none', stroke: '#334155', 'stroke-width': 2
+            }));
+            layerWheels.appendChild(svgEl('circle', {
+              cx: sx(axle.x), cy: sy(axle.y), r: 6,
+              fill: '#475569'
+            }));
+          });
+          // Chainstay, seatstay, fork
+          const refLines = [
+            [{ x: 0, y: 0 }, gData.rearAxle],
+            [gData.seatTubeTop, gData.rearAxle],
+            [gData.headTubeBottom, gData.frontAxle]
+          ];
+          refLines.forEach(([a, b]) => {
+            layerWheels.appendChild(svgEl('line', {
+              x1: sx(a.x), y1: sy(a.y), x2: sx(b.x), y2: sy(b.y),
+              stroke: '#334155', 'stroke-width': 7, 'stroke-linecap': 'round'
+            }));
+          });
+          // Ground line
+          layerWheels.appendChild(svgEl('line', {
+            x1: -800, y1: sy(gData.rearAxle.y - state.wheelRadius),
+            x2: 1100, y2: sy(gData.rearAxle.y - state.wheelRadius),
+            stroke: '#1e293b', 'stroke-width': 2
+          }));
+        }
+
+        // 3. Ghost layer
+        const layerGhost = document.getElementById('layerGhost');
+        if (ghostData) {
+          drawBikeLayer(layerGhost, ghostState, ghostData, {
+            frame: '#f59e0b',
+            seatpost: '#f59e0b',
+            saddle: '#f59e0b',
+            steerer: '#fbbf24',
+            stem: '#f59e0b',
+            bar: '#fbbf24',
+            op: 0.38
+          });
+        } else {
+          layerGhost.innerHTML = '';
+        }
+
+        // 4. Active bike layer
+        const layerBike = document.getElementById('layerBike');
+        drawBikeLayer(layerBike, state, gData, {
+          frame: '#475569',
+          seatpost: '#94a3b8',
+          saddle: '#a78bfa',
+          steerer: '#fbbf24',
+          stem: '#38bdf8',
+          bar: '#34d399',
+          op: 1
+        });
+
+        // 5. Dimensions layer
+        const layerDims = document.getElementById('layerDims');
+        layerDims.innerHTML = '';
+        if (document.getElementById('toggleDims').checked) {
+          // Saddle-to-Bar horizontal reach line
+          const dimY = Math.max(gData.saddleTop.y, gData.barCenter.y) + 75;
+          layerDims.appendChild(svgEl('line', {
+            x1: sx(gData.saddleTop.x), y1: sy(gData.saddleTop.y),
+            x2: sx(gData.saddleTop.x), y2: sy(dimY + 10),
+            stroke: '#38bdf8', 'stroke-width': 1, 'stroke-dasharray': '4,4', opacity: 0.6
+          }));
+          layerDims.appendChild(svgEl('line', {
+            x1: sx(gData.barCenter.x), y1: sy(gData.barCenter.y),
+            x2: sx(gData.barCenter.x), y2: sy(dimY + 10),
+            stroke: '#38bdf8', 'stroke-width': 1, 'stroke-dasharray': '4,4', opacity: 0.6
+          }));
+          layerDims.appendChild(svgEl('line', {
+            x1: sx(gData.saddleTop.x), y1: sy(dimY),
+            x2: sx(gData.barCenter.x), y2: sy(dimY),
+            stroke: '#38bdf8', 'stroke-width': 1.8,
+            'marker-start': 'url(#arrowSkyRev)', 'marker-end': 'url(#arrowSky)'
+          }));
+
+          const reachLabel = svgEl('text', {
+            x: sx((gData.saddleTop.x + gData.barCenter.x) / 2),
+            y: sy(dimY + 14),
+            fill: '#7dd3fc', 'font-size': 22, 'font-family': 'JetBrains Mono, monospace',
+            'text-anchor': 'middle', 'font-weight': '600'
+          });
+          reachLabel.textContent = `Reach: ${Math.round(gData.metrics.saddleToBarReach)} mm`;
+          layerDims.appendChild(reachLabel);
+
+          // Saddle-to-Bar Drop vertical line
+          const dropX = gData.barCenter.x + 170;
+          layerDims.appendChild(svgEl('line', {
+            x1: sx(gData.saddleTop.x), y1: sy(gData.saddleTop.y),
+            x2: sx(dropX + 10), y2: sy(gData.saddleTop.y),
+            stroke: '#34d399', 'stroke-width': 1, 'stroke-dasharray': '4,4', opacity: 0.5
+          }));
+          layerDims.appendChild(svgEl('line', {
+            x1: sx(gData.barCenter.x), y1: sy(gData.barCenter.y),
+            x2: sx(dropX + 10), y2: sy(gData.barCenter.y),
+            stroke: '#34d399', 'stroke-width': 1, 'stroke-dasharray': '4,4', opacity: 0.5
+          }));
+          layerDims.appendChild(svgEl('line', {
+            x1: sx(dropX), y1: sy(gData.saddleTop.y),
+            x2: sx(dropX), y2: sy(gData.barCenter.y),
+            stroke: '#34d399', 'stroke-width': 1.8,
+            'marker-start': 'url(#arrowEmeraldRev)', 'marker-end': 'url(#arrowEmerald)'
+          }));
+
+          const dropLabel = svgEl('text', {
+            x: sx(dropX + 14),
+            y: sy((gData.saddleTop.y + gData.barCenter.y) / 2 - 6),
+            fill: '#6ee7b7', 'font-size': 22, 'font-family': 'JetBrains Mono, monospace',
+            'text-anchor': 'start', 'font-weight': '600'
+          });
+          dropLabel.textContent = `Drop: ${Math.round(gData.metrics.saddleToBarDrop)} mm`;
+          layerDims.appendChild(dropLabel);
+
+          // Frame Stack & Reach reference lines
+          layerDims.appendChild(svgEl('line', {
+            x1: 0, y1: 0, x2: 0, y2: sy(gData.headTubeTop.y),
+            stroke: '#64748b', 'stroke-width': 1.2, 'stroke-dasharray': '3,4', opacity: 0.6
+          }));
+          layerDims.appendChild(svgEl('line', {
+            x1: 0, y1: sy(gData.headTubeTop.y), x2: sx(gData.headTubeTop.x), y2: sy(gData.headTubeTop.y),
+            stroke: '#64748b', 'stroke-width': 1.2, 'stroke-dasharray': '3,4', opacity: 0.6
+          }));
+        }
+
+        // 6. Touch-point markers
+        const layerPoints = document.getElementById('layerPoints');
+        layerPoints.innerHTML = '';
+        const pts = [
+          { p: { x: 0, y: 0 }, color: '#94a3b8', r: 9, label: 'BB' },
+          { p: gData.saddleTop, color: '#a78bfa', r: 8, label: 'Saddle' },
+          { p: gData.barCenter, color: '#38bdf8', r: 8, label: 'Tops' },
+          { p: gData.hoods, color: '#34d399', r: 8, label: 'Hoods' },
+          { p: gData.drops, color: '#fbbf24', r: 7, label: 'Drops' }
+        ];
+        pts.forEach(item => {
+          layerPoints.appendChild(svgEl('circle', {
+            cx: sx(item.p.x), cy: sy(item.p.y), r: item.r,
+            fill: item.color, stroke: '#0f172a', 'stroke-width': 2.5
+          }));
+        });
+
+        // Update KPIs & Tables
+        updateReadouts(gData, ghostData);
+      }
+
+      function formatDelta(val, unit = 'mm') {
+        if (Math.abs(val) < 0.4) return `<span class="text-slate-500">0${unit}</span>`;
+        const sign = val > 0 ? '+' : '';
+        const cls = val > 0 ? 'text-amber-300' : 'text-sky-300';
+        return `<span class="${cls}">${sign}${val.toFixed(1)}${unit}</span>`;
+      }
+
+      function updateReadouts(gData, ghostData) {
+        const m = gData.metrics;
+        const gm = ghostData ? ghostData.metrics : null;
+
+        document.getElementById('kpiReachTops').textContent = Math.round(m.saddleToBarReach);
+        document.getElementById('kpiReachHoods').textContent = Math.round(m.saddleToHoodsReach);
+        document.getElementById('kpiDrop').textContent = Math.round(m.saddleToBarDrop);
+        document.getElementById('kpiDiag').textContent = Math.round(m.saddleToBarDiag);
+        document.getElementById('kpiEffReach').textContent = Math.round(m.effBarReach);
+        document.getElementById('kpiHoodsX').textContent = Math.round(m.effHoodsReach);
+        document.getElementById('kpiEffStack').textContent = Math.round(m.effBarStack);
+        document.getElementById('kpiSaddleY').textContent = Math.round(gData.saddleTop.y);
+
+        document.getElementById('deltaReachTops').innerHTML = gm ? formatDelta(m.saddleToBarReach - gm.saddleToBarReach, '') : '';
+        document.getElementById('deltaDrop').innerHTML = gm ? formatDelta(m.saddleToBarDrop - gm.saddleToBarDrop, '') : '';
+        document.getElementById('deltaEffReach').innerHTML = gm ? formatDelta(m.effBarReach - gm.effBarReach, '') : '';
+        document.getElementById('deltaEffStack').innerHTML = gm ? formatDelta(m.effBarStack - gm.effBarStack, '') : '';
+
+        document.getElementById('coordSaddle').textContent = `(${Math.round(gData.saddleTop.x)}, ${Math.round(gData.saddleTop.y)})`;
+        document.getElementById('coordBar').textContent = `(${Math.round(gData.barCenter.x)}, ${Math.round(gData.barCenter.y)})`;
+        document.getElementById('coordHoods').textContent = `(${Math.round(gData.hoods.x)}, ${Math.round(gData.hoods.y)})`;
+
+        document.getElementById('lblSRRatio').textContent = (state.frameStack / state.frameReach).toFixed(2);
+        document.getElementById('lblSaddleHeight').textContent = `${Math.round(m.saddleHeight)} mm`;
+        document.getElementById('lblTotalSteerer').textContent = `${Math.round(gData.totalSteerer)} mm`;
+        document.getElementById('lblStemAbsAngle').textContent = `${gData.stemAbsDeg >= 0 ? '+' : ''}${gData.stemAbsDeg.toFixed(1)}°`;
+
+        // Coordinates table
+        const rows = [
+          { name: 'Saddle Top', color: 'text-violet-300', p: gData.saddleTop, gp: ghostData?.saddleTop },
+          { name: 'Saddle Nose', color: 'text-violet-400', p: gData.saddleNose, gp: ghostData?.saddleNose },
+          { name: 'Bar Tops', color: 'text-sky-300', p: gData.barCenter, gp: ghostData?.barCenter },
+          { name: 'Hoods', color: 'text-emerald-300', p: gData.hoods, gp: ghostData?.hoods },
+          { name: 'Drops', color: 'text-amber-300', p: gData.drops, gp: ghostData?.drops }
+        ];
+        const tbody = document.getElementById('coordsTableBody');
+        tbody.innerHTML = rows.map(r => {
+          const deltaHtml = r.gp
+            ? `${formatDelta(r.p.x - r.gp.x, '')} / ${formatDelta(r.p.y - r.gp.y, '')}`
+            : '<span class="text-slate-600">—</span>';
+          return `
+            <tr>
+              <td class="py-1.5 font-sans font-medium ${r.color}">${r.name}</td>
+              <td class="py-1.5 text-right">${Math.round(r.p.x)} mm</td>
+              <td class="py-1.5 text-right">${Math.round(r.p.y)} mm</td>
+              <td class="py-1.5 text-right">${deltaHtml}</td>
+            </tr>
+          `;
+        }).join('');
+
+        // Sensitivity interplay list
+        const hta = state.headTubeAngle * DEG;
+        const sta = state.seatTubeAngle * DEG;
+        const stemAbs = gData.stemAbsDeg * DEG;
+
+        const spacer10Reach = -10 * Math.cos(hta);
+        const spacer10Stack = 10 * Math.sin(hta);
+        const stem10Reach = 10 * Math.cos(stemAbs);
+        const stem10Stack = 10 * Math.sin(stemAbs);
+        const post10Reach = -10 * Math.cos(sta);
+        const post10Stack = 10 * Math.sin(sta);
+
+        const sensItems = [
+          {
+            title: '+10 mm Lower Spacers',
+            effect: `${spacer10Reach.toFixed(1)} mm Reach, +${spacer10Stack.toFixed(1)} mm Stack`,
+            barColor: 'bg-amber-400'
+          },
+          {
+            title: '+10 mm Stem Length',
+            effect: `+${stem10Reach.toFixed(1)} mm Reach, ${stem10Stack >= 0 ? '+' : ''}${stem10Stack.toFixed(1)} mm Stack`,
+            barColor: 'bg-sky-400'
+          },
+          {
+            title: '+10 mm Seatpost Extension',
+            effect: `${post10Reach.toFixed(1)} mm Saddle X, +${post10Stack.toFixed(1)} mm Saddle Y`,
+            barColor: 'bg-violet-400'
+          }
+        ];
+
+        document.getElementById('sensitivityList').innerHTML = sensItems.map(item => `
+          <div class="bg-slate-950/70 border border-slate-800/80 rounded-lg px-2.5 py-2 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-1.5 h-4 rounded-full ${item.barColor}"></span>
+              <span class="text-slate-300 font-medium">${item.title}</span>
+            </div>
+            <span class="font-mono-num text-slate-200">${item.effect}</span>
+          </div>
+        `).join('');
+      }
+
+      function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.classList.remove('hidden');
+        clearTimeout(window.__toastTimer);
+        window.__toastTimer = setTimeout(() => toast.classList.add('hidden'), 2400);
+      }
+
+      // Wire UI events
+      document.getElementById('presetSelect').addEventListener('change', e => {
+        activePreset = e.target.value;
+        state = { ...PRESETS[activePreset] };
+        syncControlInputs();
+        saveState();
+        render();
+        showToast(`Loaded ${e.target.options[e.target.selectedIndex].text}`);
+      });
+
+      document.getElementById('pinGhostBtn').addEventListener('click', () => {
+        ghostState = { ...state };
+        document.getElementById('clearGhostBtn').classList.remove('hidden');
+        document.getElementById('ghostLegend').classList.remove('hidden');
+        document.getElementById('pinGhostLabel').textContent = 'Update Ghost';
+        render();
+        showToast('Pinned current setup as Ghost comparison');
+      });
+
+      document.getElementById('clearGhostBtn').addEventListener('click', () => {
+        ghostState = null;
+        document.getElementById('clearGhostBtn').classList.add('hidden');
+        document.getElementById('ghostLegend').classList.add('hidden');
+        document.getElementById('pinGhostLabel').textContent = 'Pin as Ghost (Compare)';
+        render();
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        state = { ...PRESETS[activePreset] };
+        syncControlInputs();
+        saveState();
+        render();
+        showToast('Reset to preset defaults');
+      });
+
+      // Spacer swap buttons (move stem up/down along fixed steerer)
+      document.getElementById('spacerUpBtn').addEventListener('click', () => {
+        const delta = Math.min(5, state.spacersAbove, 60 - state.spacersBelow);
+        if (delta <= 0) {
+          showToast('No upper spacers left to move below stem');
+          return;
+        }
+        state.spacersBelow += delta;
+        state.spacersAbove -= delta;
+        syncControlInputs();
+        saveState();
+        render();
+      });
+
+      document.getElementById('spacerDownBtn').addEventListener('click', () => {
+        const delta = Math.min(5, state.spacersBelow, 50 - state.spacersAbove);
+        if (delta <= 0) {
+          showToast('No lower spacers left to move above stem');
+          return;
+        }
+        state.spacersBelow -= delta;
+        state.spacersAbove += delta;
+        syncControlInputs();
+        saveState();
+        render();
+      });
+
+      // Tabs
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            b.className = 'tab-btn px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-slate-200 transition';
+          });
+          btn.className = 'tab-btn px-2.5 py-1.5 rounded-lg text-xs font-medium bg-sky-500/20 text-sky-300 border border-sky-500/30 transition';
+
+          document.querySelectorAll('.control-group').forEach(grp => {
+            if (tab === 'all' || grp.dataset.group === tab) {
+              grp.classList.remove('hidden');
+            } else {
+              grp.classList.add('hidden');
+            }
+          });
+        });
+      });
+
+      // Toggles & Zoom
+      ['toggleDims', 'toggleWheels', 'toggleGrid'].forEach(id => {
+        document.getElementById(id).addEventListener('change', render);
+      });
+      document.getElementById('zoomInBtn').addEventListener('click', () => {
+        zoomLevel = Math.min(2.2, zoomLevel + 0.2);
+        render();
+      });
+      document.getElementById('zoomOutBtn').addEventListener('click', () => {
+        zoomLevel = Math.max(0.7, zoomLevel - 0.2);
+        render();
+      });
+      document.getElementById('zoomFitBtn').addEventListener('click', () => {
+        zoomLevel = 1;
+        render();
+      });
+
+      // Init
+      loadSavedState();
+      buildControls();
+      render();
+    })();
+  </script>
+</body>
+</html>
